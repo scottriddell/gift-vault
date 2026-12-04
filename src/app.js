@@ -73,7 +73,7 @@ function countText(count, singular, plural = `${singular}s`) {
 }
 
 function countBadges({ ideas, bought }) {
-  return element('div', 'badges', badge(countText(ideas, 'idea')), badge(`${bought} bought`, 'bought'));
+  return element('div', 'badges', badge(countText(ideas, 'idea'), 'idea'), badge(`${bought} bought`, 'bought'));
 }
 
 function daysLabel(days) {
@@ -138,14 +138,16 @@ function birthdayLine(person, today) {
 function renderUpcoming() {
   const today = new Date();
   const days = daysUntilChristmas(today);
-  const number = element('div', 'hero-number', days === 0 ? 'Today!' : String(days));
+  const number = element('span', 'hero-number', days === 0 ? 'Today!' : String(days));
+  const { ideas, bought } = spend.christmasCounts;
   const hero = element('section', 'christmas-hero',
     element('div', 'hero-content',
       element('h2', '', 'Christmas countdown'),
       element('div', 'hero-count', number,
-        element('span', '', days === 0 ? 'Merry Christmas' : `${days === 1 ? 'day' : 'days'} to go`)),
-      element('div', 'hero-stats', countBadges(spend.christmasCounts),
-        element('span', 'hero-spend', `${formatCurrency(spend.christmasSpent)} spent`))),
+        element('span', 'hero-unit', days === 0 ? 'Merry Christmas' : `${days === 1 ? 'day' : 'days'} to go`)),
+      element('dl', 'hero-stats',
+        heroStat('Bought', String(bought)), heroStat('Ideas', String(ideas)),
+        heroStat('Total spent', formatCurrency(spend.christmasSpent), 'hero-spend'))),
     element('div', 'hero-art', element('i', 'gift-shape gift-shape-large'), element('i', 'gift-shape gift-shape-small'),
       element('span', 'sparkle sparkle-one', '✧'), element('span', 'sparkle sparkle-two', '✦'),
       element('span', 'sparkle sparkle-three', '✧')));
@@ -157,7 +159,7 @@ function renderUpcoming() {
     const ideas = list.filter(gift => gift.status === 'idea').length;
     const row = recipientLink(person, avatar(person),
       element('div', 'row-text', element('strong', '', person.name), element('span', 'muted', birthdayLine(person, today))),
-      countBadges({ ideas, bought: list.length - ideas }), badge(daysLabel(days), 'birthday'));
+      countBadges({ ideas, bought: list.length - ideas }), badge(daysLabel(days), `countdown${days <= 14 ? ' birthday' : ''}`));
     row.className = 'person-row birthday-row';
     return row;
   });
@@ -166,10 +168,14 @@ function renderUpcoming() {
     button('+ Add gift', () => openGift(), 'primary'),
   ]), hero,
   element('section', 'section',
-    element('div', 'section-heading', element('h2', '', 'Upcoming birthdays'), badge(countText(people.length, 'birthday'), 'birthday')),
-    rows.length ? element('div', 'row-list', ...rows)
+    element('div', 'section-heading', element('h2', '', 'Upcoming birthdays')),
+    rows.length ? element('div', 'row-list birthday-list', ...rows)
       : empty('No birthdays yet', 'Add a person to see their birthday countdown and start a gift list.',
         button('+ Add your first person', () => openPerson()))));
+}
+
+function heroStat(label, value, className) {
+  return element('div', className, element('dt', '', label), element('dd', '', value));
 }
 
 function eventsOn({ year, month, day }) {
@@ -210,7 +216,8 @@ function renderCalendar() {
       selectedDate = cell;
       render();
       main.querySelector('[aria-pressed="true"]').focus();
-    }, `day-button${cell.inMonth ? '' : ' outside'}`);
+    }, ['day-button', !cell.inMonth && 'outside', birthdays.length && 'birthday-day', christmas && 'christmas-day']
+      .filter(Boolean).join(' '));
     const label = dayFormat.format(Date.UTC(cell.year, cell.month - 1, cell.day));
     dayButton.setAttribute('aria-pressed', String(key === currentKey));
     if (key === todayKey) dayButton.setAttribute('aria-current', 'date');
@@ -241,13 +248,13 @@ function renderCalendar() {
     link.href = '#upcoming';
     eventRows.push(link);
   }
-  main.append(heading('Calendar', null, 'Birthdays and Christmas at a glance.'),
+  main.append(heading('Calendar'),
     element('section', 'calendar-card',
       element('div', 'section-heading',
         element('h2', '', `${monthFormat.format(Date.UTC(year, month - 1, 1))} ${year}`),
         element('div', 'calendar-actions', previous, next, goToday)),
-      grid, element('div', 'calendar-legend', badge('Birthday', 'birthday'), badge('Christmas', 'bought'))),
-    element('section', 'section', element('h2', '', dayFormat.format(Date.UTC(year, month - 1, day))),
+      grid, element('div', 'calendar-legend', badge('Birthday', 'birthday'), badge('Christmas', 'christmas'))),
+    element('section', 'section card selected-day', element('h2', '', dayFormat.format(Date.UTC(year, month - 1, day))),
       eventRows.length ? element('div', 'row-list', ...eventRows) : element('p', 'muted', 'No events on this date.')));
 }
 
@@ -341,8 +348,12 @@ function giftList(list, emptyTitle, emptyDescription) {
 function giftCard(gift) {
   const image = safePhoto(gift.photo);
   const url = normalizeUrl(gift.link);
-  const actions = [button('Edit', () => openGift(gift)), button('Delete', () => confirmDeletion(gift, 'gift'), 'quiet-danger')];
-  if (gift.status === 'idea') actions.unshift(button('Mark bought', () => openGift(gift, true), 'soft-primary'));
+  const actions = [button('Edit', () => openGift(gift), 'gift-edit'),
+    button('Delete', () => confirmDeletion(gift, 'gift'), 'quiet-danger')];
+  if (gift.status === 'bought' && gift.price == null) {
+    actions.unshift(button('Add price', () => openGift(gift, 'price'), 'soft-primary gift-edit'));
+  }
+  if (gift.status === 'idea') actions.unshift(button('Mark bought', event => markGiftBought(gift.id, event.currentTarget), 'mark-bought'));
   if (gift.personId === null) actions.unshift(button('Assign to person', () => openAssign(gift), 'soft-primary'));
   const photoButton = image && button('', () => {
     const fullImage = lightbox.querySelector('img');
@@ -358,19 +369,38 @@ function giftCard(gift) {
     thumbnail.loading = 'lazy';
     photoButton.append(thumbnail);
   }
-  const link = url && element('a', 'text-link', 'Open link ↗');
+  const link = url && element('a', 'text-link gift-link', '↗ ', new URL(url).hostname.replace(/^www\./i, ''));
   if (link) {
     link.href = url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
   }
-  return element('article', 'gift-card card',
-    element('div', 'gift-top', photoButton || null,
-      element('div', 'row-text', element('h3', '', gift.title),
-        element('div', 'badges', badge(names[gift.status], gift.status),
-          gift.price != null && element('strong', 'gift-price', formatCurrency(gift.price))))),
-    gift.notes && element('p', 'notes', gift.notes), link || null,
+  const card = element('article', 'gift-card card',
+    element('div', 'gift-body',
+      element('div', 'gift-top', photoButton,
+        element('div', 'row-text', element('h3', '', gift.title),
+          element('div', 'badges', badge(names[gift.status], gift.status),
+            gift.price != null && element('strong', 'gift-price', formatCurrency(gift.price))))),
+      gift.notes && element('p', 'notes', gift.notes), link),
     element('div', 'gift-actions', ...actions));
+  card.dataset.giftId = gift.id;
+  return card;
+}
+
+async function markGiftBought(id, control) {
+  control.disabled = true;
+  try {
+    const previousGift = await db.markGiftBought(id);
+    await reload();
+    const restoreFocus = control.isConnected;
+    render();
+    if (restoreFocus) main.querySelector(`[data-gift-id="${CSS.escape(id)}"] .gift-edit`)?.focus();
+    if (previousGift?.status === 'idea') notify('Gift marked as bought');
+  } catch {
+    notify('Could not mark gift as bought. Try again.');
+  } finally {
+    control.disabled = false;
+  }
 }
 
 function render() {
@@ -552,7 +582,7 @@ $('#remove-photo').addEventListener('click', () => {
   updatePhoto();
 });
 
-function openGift(gift = {}, markBought = false) {
+function openGift(gift = {}, focusField = 'title') {
   giftForm.reset();
   showError(giftForm);
   giftIdBeingEdited = gift.id;
@@ -560,11 +590,11 @@ function openGift(gift = {}, markBought = false) {
   photoLoading = false;
   photo = safePhoto(gift.photo);
   recipientOptions(giftForm, true);
-  $('#gift-form-title').textContent = markBought ? 'Mark bought' : gift.id ? 'Edit gift' : 'Add gift';
+  $('#gift-form-title').textContent = gift.id ? 'Edit gift' : 'Add gift';
   field(giftForm, 'title').value = gift.title ?? '';
   giftRecipient.value = gift.personId ?? '';
   giftOccasion.value = gift.occasion ?? 'unallocated';
-  giftStatus.value = markBought ? 'bought' : gift.status ?? 'idea';
+  giftStatus.value = gift.status ?? 'idea';
   field(giftForm, 'price').value = gift.price ?? '';
   giftLink.value = gift.link ?? '';
   field(giftForm, 'notes').value = gift.notes ?? '';
@@ -573,7 +603,7 @@ function openGift(gift = {}, markBought = false) {
   updatePhoto();
   updateLink();
   giftDialog.showModal();
-  field(giftForm, markBought ? 'price' : 'title').focus();
+  field(giftForm, focusField).focus();
 }
 
 handleSubmit(giftForm, async () => {

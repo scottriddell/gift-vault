@@ -1,4 +1,4 @@
-const cacheName = 'giftvault-v1';
+const cacheName = 'giftvault-v2';
 const shell = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icons/icon.svg',
   './src/app.js', './src/dates.js', './src/model.js', './src/db.js', './src/photos.js',

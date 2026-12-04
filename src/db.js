@@ -45,6 +45,18 @@ export const put = (store, value) => transact(store, 'readwrite', tx => tx.objec
 export const remove = (store, id) => transact(store, 'readwrite', tx => tx.objectStore(store).delete(id));
 export { remove as delete };
 
+export function markGiftBought(id) {
+  return transact('gifts', 'readwrite', tx => {
+    const store = tx.objectStore('gifts');
+    const request = store.get(id);
+    request.onsuccess = () => {
+      const gift = request.result;
+      if (gift?.status === 'idea') store.put({ ...gift, status: 'bought' });
+    };
+    return request;
+  });
+}
+
 export function clearAndRestore(people, gifts) {
   return transact(stores, 'readwrite', tx => {
     for (const [store, records] of [['people', people], ['gifts', gifts]]) {
