@@ -1,0 +1,14 @@
+{
+  "id": "./",
+  "name": "GiftVault",
+  "short_name": "GiftVault",
+  "description": "Plan birthday and Christmas gifts and track what you've bought.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF7F2",
+  "theme_color": "#FAF7F2",
+  "icons": [
+    { "src": "./icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

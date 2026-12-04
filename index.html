@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FAF7F2">
+  <meta name="description" content="Plan birthday and Christmas gifts, keep ideas, and track what you've bought.">
+  <title>GiftVault</title>
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="#upcoming"><img src="./icons/icon.svg" alt="" width="42" height="42">GiftVault</a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#upcoming"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v5m0 8v5M3 12h5m8 0h5M5.6 5.6l3.2 3.2m6.4 6.4 3.2 3.2m0-12.8-3.2 3.2m-6.4 6.4-3.2 3.2"/></svg>Upcoming</a>
+        <a href="#calendar"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/></svg>Calendar</a>
+        <a href="#people"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m2-15a3 3 0 0 1 0 6m1 3a4 4 0 0 1 3 4v2"/></svg>People</a>
+        <a href="#stash"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v11h14V9m-9 4h4"/></svg>Stash</a>
+      </nav>
+      <button class="button backup-button" id="open-backup" type="button" aria-label="Backup and restore" title="Backup and restore">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4m-12 4v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>Backup</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="main" class="page" tabindex="-1">
+    <p>Opening GiftVault…</p>
+    <noscript><p>Enable JavaScript to use GiftVault and open your saved gifts.</p></noscript>
+  </main>
+  <div id="notice" class="notice" role="status"></div>
+
+  <dialog id="person-dialog" aria-labelledby="person-form-title">
+    <form id="person-form">
+      <div class="dialog-heading"><h2 id="person-form-title">Add person</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></div>
+      <label>Name <input name="name" required maxlength="120" autocomplete="off"></label>
+      <fieldset class="date-fields">
+        <legend>Birthday</legend>
+        <label>Day <select name="day" required></select></label>
+        <label>Month <select name="month" required></select></label>
+        <label>Year <input name="birthYear" type="number" inputmode="numeric" placeholder="Optional" min="1"></label>
+      </fieldset>
+      <label>Group <select name="group"><option value="">No group</option></select></label>
+      <label>Notes <textarea name="notes" rows="3" placeholder="Sizes, favourite things, or gift preferences"></textarea></label>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="form-actions"><button type="button" class="button" data-close>Cancel</button><button type="submit" class="button primary">Save person</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="gift-dialog" aria-labelledby="gift-form-title">
+    <form id="gift-form">
+      <div class="dialog-heading"><h2 id="gift-form-title">Add gift</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></div>
+      <label>Title <input name="title" required maxlength="160" autocomplete="off"></label>
+      <div class="form-columns">
+        <label>Person <select name="personId"></select></label>
+        <label>Occasion <select name="occasion">
+          <option value="unallocated">Unallocated</option><option value="birthday">Birthday</option><option value="christmas">Christmas</option>
+        </select></label>
+      </div>
+      <div class="form-columns">
+        <label>Status <select name="status"><option value="idea">Idea</option><option value="bought">Bought</option><option value="given">Given</option></select></label>
+        <label class="price-field">Purchase price ($) <input name="price" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></label>
+      </div>
+      <label>Link <input name="link" type="text" inputmode="url" autocomplete="url" placeholder="https://"></label>
+      <a id="link-preview" class="text-link" target="_blank" rel="noopener noreferrer" hidden>Open link ↗</a>
+      <label>Photo <input name="photo" type="file" accept="image/*"></label>
+      <div id="photo-preview" class="photo-preview" hidden>
+        <img alt="Gift photo preview"><button type="button" class="button" id="remove-photo">Remove photo</button>
+      </div>
+      <label>Notes or hiding spot <textarea name="notes" rows="2"></textarea></label>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="form-actions"><button type="button" class="button" data-close>Cancel</button><button type="submit" class="button primary">Save gift</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="assign-dialog" aria-labelledby="assign-title">
+    <form id="assign-form">
+      <div class="dialog-heading"><h2 id="assign-title">Assign to person</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></div>
+      <p id="assign-gift-name"></p>
+      <label>Person <select name="personId" required></select></label>
+      <label>Occasion <select name="occasion"><option value="birthday">Birthday</option><option value="christmas">Christmas</option></select></label>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="form-actions"><button type="button" class="button" data-close>Cancel</button><button type="submit" class="button primary">Assign gift</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="backup-dialog" aria-labelledby="backup-title">
+    <form id="backup-form">
+      <div class="dialog-heading"><h2 id="backup-title">Backup &amp; restore</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></div>
+      <p>Save a copy of your people, gifts, and photos, or restore them from a GiftVault backup.</p>
+      <button type="button" id="export-backup" class="button">Download backup</button>
+      <label>Restore from a file <input name="backup" type="file" accept=".json,application/json" required></label>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="form-actions"><button type="button" class="button" data-close>Close</button><button type="submit" class="button danger">Review restore</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <form id="confirm-form">
+      <div class="dialog-heading"><h2 id="confirm-title"></h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></div>
+      <p id="confirm-copy"></p>
+      <p class="form-error" role="alert" hidden></p>
+      <div class="form-actions"><button type="button" class="button" data-close autofocus>Cancel</button><button type="submit" class="button danger" id="confirm-action"></button></div>
+    </form>
+  </dialog>
+
+  <dialog id="lightbox" class="lightbox" aria-label="Gift photo">
+    <button type="button" class="icon-button" data-close aria-label="Close photo">×</button>
+    <img alt="">
+  </dialog>
+</body>
+</html>
